@@ -51,10 +51,10 @@ float cloudLobe(float2 uv, float2 center, float seed) {
     float broadShape = cloudNoise(detailUV * float2(4.4, 3.6) + seed + 4.1);
     float billows = cloudNoise(detailUV * float2(8.8, 7.2) + seed + 18.8);
     float wisps = cloudNoise(detailUV * float2(16.0, 13.0) + seed + 36.5);
-    float envelope = exp(-dot(centered, centered) * 15.0);
-    float mass = smoothstep(0.31, 0.66, mix(broadShape, billows, 0.56));
-    float detail = smoothstep(0.37, 0.70, wisps);
-    return envelope * (mass * 0.82 + detail * 0.72) * 1.2;
+    float envelope = exp(-dot(centered, centered) * 18.0);
+    float mass = smoothstep(0.25, 0.76, mix(broadShape, billows, 0.48));
+    float detail = smoothstep(0.32, 0.76, wisps);
+    return envelope * (mass * 0.62 + detail * 0.38);
 }
 
 float2 ambientCloudVelocity(float2 uv, float time) {
@@ -70,10 +70,10 @@ float2 ambientCloudVelocity(float2 uv, float time) {
 }
 
 float3 baseCloudDye(float2 uv) {
-    float warmDye = cloudLobe(uv, float2(0.35, 0.52), 4.1);
-    float coolDye = cloudLobe(uv, float2(0.65, 0.48), 18.7);
-    float violetDye = min(warmDye, coolDye) * 0.62;
-    return float3(warmDye, coolDye, violetDye);
+    float violetDye = cloudLobe(uv, float2(0.35, 0.52), 4.1);
+    float blueDye = cloudLobe(uv, float2(0.65, 0.48), 18.7);
+    float overlapDye = min(violetDye, blueDye) * 0.45;
+    return float3(violetDye, blueDye, overlapDye);
 }
 
 uint2 boundedCell(int2 cell, uint2 size) {
@@ -241,8 +241,7 @@ vertex CloudVertexOut cloudVertex(uint vertexID [[vertex_id]]) {
 }
 
 fragment half4 cloudFragment(CloudVertexOut input [[stage_in]],
-                             texture2d<half, access::sample> density [[texture(0)]],
-                             constant float &time [[buffer(0)]]) {
+                             texture2d<half, access::sample> density [[texture(0)]]) {
     float2 uv = input.textureCoordinate;
     float2 texel = 1.0 / float2(density.get_width(), density.get_height());
     float3 dye = float3(density.sample(cloudSampler, uv).rgb);
@@ -261,36 +260,32 @@ fragment half4 cloudFragment(CloudVertexOut input [[stage_in]],
         float3(density.sample(cloudSampler, uv + texel * float2(0.0, 4.0)).rgb) +
         float3(density.sample(cloudSampler, uv - texel * float2(0.0, 4.0)).rgb)
     ) * 0.25;
-    float broadNoise = cloudNoise(uv * float2(6.0, 4.8) + float2(time * 0.006, -time * 0.004));
-    float fineNoise = cloudNoise(uv * float2(13.0, 10.0) + float2(-time * 0.008, time * 0.005) + 9.0);
-    float texturedDensity = value + (broadNoise - 0.5) * 0.045 + (fineNoise - 0.5) * 0.024;
-    float body = smoothstep(0.014, 0.30, texturedDensity);
-    float3 normal = normalize(float3((left - right) * 5.5, (bottom - top) * 5.5, 0.62));
-    float3 lightDirection = normalize(float3(-0.46, 0.58, 0.82));
-    float lighting = 0.88 + max(0.0, dot(normal, lightDirection)) * 0.38;
-    float3 shadowDye = float3(density.sample(cloudSampler, uv + texel * float2(-2.0, 2.0)).rgb);
-    float selfShadow = max(shadowDye.r, max(shadowDye.g, shadowDye.b));
-    lighting *= 1.0 - smoothstep(0.16, 0.58, selfShadow) * 0.065;
+    // Optical depth keeps the field translucent through dense and overlapping curls.
+    float opticalDepth = max(0.0, value - 0.003);
+    float scattering = 1.0 - exp(-opticalDepth * 3.8);
     float dyeTotal = max(dye.r + dye.g + dye.b, 0.0001);
-    float3 rose = float3(0.83, 0.38, 0.98);
-    float3 teal = float3(0.32, 0.76, 1.0);
-    float3 violet = float3(0.62, 0.58, 1.0);
-    float3 pigment = (rose * dye.r + teal * dye.g + violet * dye.b) / dyeTotal;
+    float3 violet = float3(0.58, 0.29, 0.96);
+    float3 iceBlue = float3(0.22, 0.60, 0.96);
+    float3 periwinkle = float3(0.46, 0.42, 1.0);
+    float3 pigment = (violet * dye.r + iceBlue * dye.g + periwinkle * dye.b) / dyeTotal;
     float haloTotal = max(haloDye.r + haloDye.g + haloDye.b, 0.0001);
-    float3 haloPigment = (rose * haloDye.r + teal * haloDye.g + violet * haloDye.b) / haloTotal;
+    float3 haloPigment = (violet * haloDye.r + iceBlue * haloDye.g + periwinkle * haloDye.b) / haloTotal;
     float haloValue = max(haloDye.r, max(haloDye.g, haloDye.b));
-    float haloOpacity = smoothstep(0.01, 0.12, haloValue) * 0.16;
     float edgeGradient = length(float2(right - left, top - bottom));
-    float edge = smoothstep(0.012, 0.10, edgeGradient);
-    float3 pearl = float3(0.78, 0.88, 1.0);
-    float3 color = mix(haloPigment, pigment, smoothstep(0.012, 0.15, value));
-    color = mix(color, pearl, edge * 0.72) * lighting;
-    float alphaValue = body * (0.14 + smoothstep(0.12, 0.42, texturedDensity) * 0.11);
-    alphaValue += edge * body * 0.14 + haloOpacity * (1.0 - body);
-    // Leave a translucent pocket around the reading plane, while dye curls around it.
+    float edge = smoothstep(0.003, 0.045, edgeGradient);
+    float backlight = exp(-opticalDepth * 3.0) * edge;
+    float3 pearl = float3(0.72, 0.81, 1.0);
+    float3 color = mix(pigment, pearl, backlight * 0.32);
+    float veil = (1.0 - exp(-haloValue * 2.2)) * 0.06;
+    float alphaValue = scattering * 0.30 + backlight * scattering * 0.28;
+    color = mix(haloPigment, color, scattering / max(scattering + veil, 0.0001));
+    alphaValue += veil * (1.0 - alphaValue);
+    // A soft falloff lets the mist disappear into the canvas without a panel edge.
+    float2 fieldOffset = (uv - 0.5) * float2(1.65, 1.30);
+    float fieldFade = 1.0 - smoothstep(0.48, 0.79, length(fieldOffset));
     float2 readingOffset = (uv - 0.5) * float2(1.5, 1.0);
-    float readingClearance = 1.0 - exp(-dot(readingOffset, readingOffset) * 58.0) * 0.26;
-    half alpha = half(min(0.34, alphaValue) * readingClearance);
+    float readingClearance = 1.0 - exp(-dot(readingOffset, readingOffset) * 58.0) * 0.30;
+    half alpha = half(min(0.40, alphaValue) * readingClearance * fieldFade);
     half3 renderedColor = half3(color);
     return half4(renderedColor * alpha, alpha);
 }

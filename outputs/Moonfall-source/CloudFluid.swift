@@ -221,8 +221,6 @@ private final class MoonfallCloudRenderer: NSObject, MTKViewDelegate {
            let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: renderPass) {
             encoder.setRenderPipelineState(renderPipeline)
             encoder.setFragmentTexture(densityB, index: 0)
-            var renderTime = simulationTime
-            encoder.setFragmentBytes(&renderTime, length: MemoryLayout<Float>.size, index: 0)
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
             encoder.endEncoding()
             commandBuffer.present(drawable)

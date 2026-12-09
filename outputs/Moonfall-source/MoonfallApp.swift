@@ -48,7 +48,7 @@ final class MoonfallAppDelegate: NSObject, NSApplicationDelegate {
         window.title = "Moonfall"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
-        window.backgroundColor = NSColor(red: 0.055, green: 0.073, blue: 0.09, alpha: 1)
+        window.backgroundColor = NSColor(red: 0.035, green: 0.043, blue: 0.078, alpha: 1)
         // A drag inside the time picker must never move the whole application window.
         window.isMovableByWindowBackground = false
         window.contentView = hostingView
@@ -145,10 +145,10 @@ final class TimerViewModel: ObservableObject {
 }
 
 enum MoonfallPalette {
-    static let canvas = Color(red: 0.055, green: 0.073, blue: 0.09)
-    static let text = Color(red: 0.93, green: 0.94, blue: 0.92)
-    static let muted = Color(red: 0.58, green: 0.65, blue: 0.68)
-    static let accent = Color(red: 0.69, green: 0.82, blue: 0.79)
+    static let canvas = Color(red: 0.035, green: 0.043, blue: 0.078)
+    static let text = Color(red: 0.94, green: 0.95, blue: 1.0)
+    static let muted = Color(red: 0.59, green: 0.62, blue: 0.73)
+    static let accent = Color(red: 0.72, green: 0.75, blue: 1.0)
 }
 
 struct ContentView: View {
@@ -176,7 +176,7 @@ struct ContentView: View {
         .background {
             MoonfallPalette.canvas.ignoresSafeArea()
                 .overlay {
-                    RadialGradient(colors: [Color(red: 0.18, green: 0.29, blue: 0.33).opacity(0.3), .clear], center: UnitPoint(x: 0.5, y: 0.4), startRadius: 8, endRadius: 265)
+                    RadialGradient(colors: [Color(red: 0.19, green: 0.14, blue: 0.39).opacity(0.22), .clear], center: UnitPoint(x: 0.5, y: 0.4), startRadius: 8, endRadius: 265)
                 }
         }
         .foregroundStyle(ink)
@@ -274,7 +274,7 @@ struct ContentView: View {
                 }
                 .foregroundStyle(MoonfallPalette.canvas)
                 .frame(maxWidth: .infinity).frame(height: 50)
-                .background(LinearGradient(colors: [Color(red: 0.78, green: 0.87, blue: 0.83), accent], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 14))
+                .background(LinearGradient(colors: [Color(red: 0.84, green: 0.85, blue: 1.0), accent], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 14))
             }
             .buttonStyle(.plain)
             .disabled(model.isStarting)
