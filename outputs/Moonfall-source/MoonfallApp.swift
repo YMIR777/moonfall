@@ -48,7 +48,8 @@ final class MoonfallAppDelegate: NSObject, NSApplicationDelegate {
         window.title = "Moonfall"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
-        window.isMovableByWindowBackground = true
+        // A drag inside the time picker must never move the whole application window.
+        window.isMovableByWindowBackground = false
         window.contentView = hostingView
         window.center()
         window.makeKeyAndOrderFront(nil)
@@ -74,7 +75,7 @@ final class TimerViewModel: ObservableObject {
 
     init() {
         UserDefaults.standard.register(defaults: ["selectedMinutes": 20.0, "finishCurrentTrack": true])
-        minutes = min(60, max(1, UserDefaults.standard.double(forKey: "selectedMinutes").rounded()))
+        minutes = min(1440, max(1, UserDefaults.standard.double(forKey: "selectedMinutes").rounded()))
         finishCurrentTrack = UserDefaults.standard.bool(forKey: "finishCurrentTrack")
         plan = TimerEngine.read()
         refresh()
@@ -144,7 +145,6 @@ final class TimerViewModel: ObservableObject {
 
 struct ContentView: View {
     @ObservedObject var model: TimerViewModel
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isEditingMinutes = false
     @State private var minuteEntry = "20"
     @FocusState private var minuteFieldFocused: Bool
@@ -212,40 +212,30 @@ struct ContentView: View {
             Text("为今晚设定一段安静的时间")
                 .font(.system(size: 12)).foregroundStyle(muted).padding(.top, 7)
 
-            ZStack {
-                Circle().stroke(ink.opacity(0.055), lineWidth: 1).frame(width: 218, height: 218)
-                Circle().trim(from: 0.08, to: 0.71).stroke(LinearGradient(colors: [mint.opacity(0.18), mint.opacity(0.72)], startPoint: .bottomLeading, endPoint: .topTrailing), style: StrokeStyle(lineWidth: 2, lineCap: .round)).frame(width: 218, height: 218).rotationEffect(.degrees(12))
-                Circle().fill(mint).frame(width: 7, height: 7).offset(x: 78, y: -77)
-                VStack(spacing: 2) {
+            VStack(spacing: 0) {
+                MinuteWheel(minutes: $model.minutes)
+                    .frame(height: 190)
+                HStack(spacing: 5) {
+                    Text("分钟后结束播放")
                     Button {
                         minuteEntry = String(Int(model.minutes))
                         isEditingMinutes = true
                     } label: {
-                        VStack(spacing: 2) {
-                            Text("\(Int(model.minutes))")
-                                .font(.system(size: 68, weight: .light, design: .rounded))
-                                .monospacedDigit()
-                                .contentTransition(reduceMotion ? .identity : .numericText(value: model.minutes))
-                                .fixedSize()
-                                .padding(.horizontal, 10)
-                                .frame(width: 168, height: 84)
-                                .animation(reduceMotion ? nil : .interactiveSpring(response: 0.19, dampingFraction: 0.88), value: model.minutes)
-                            HStack(spacing: 5) {
-                                Text("分钟后结束播放")
-                                Image(systemName: "pencil").font(.system(size: 9, weight: .medium))
-                            }
-                            .font(.system(size: 12, weight: .medium)).foregroundStyle(muted)
-                        }
-                        .contentShape(Rectangle())
+                        Image(systemName: "pencil")
+                            .font(.system(size: 9, weight: .medium))
+                            .foregroundStyle(muted)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("计时时长，\(Int(model.minutes)) 分钟，点按编辑")
-                    .help("输入 1–60 分钟的精确时长")
+                    .focusEffectDisabled()
+                    .accessibilityLabel("输入计时时长")
+                    .help("输入 1–1,440 分钟的精确时长，最多 24 小时")
                     .popover(isPresented: $isEditingMinutes, arrowEdge: .bottom) { minuteEditor }
                 }
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(muted)
             }
-            .padding(.top, 28)
-            .padding(.bottom, 21)
+            .padding(.top, 22)
+            .padding(.bottom, 16)
 
             HStack(spacing: 9) {
                 ForEach([10.0, 15.0, 20.0, 30.0], id: \.self) { value in
@@ -259,25 +249,10 @@ struct ContentView: View {
                 }
             }
 
-            Slider(value: $model.minutes, in: 1...60, step: 1)
-                .tint(mint)
-                .accessibilityLabel("计时时长，单位分钟")
-                .accessibilityValue("\(Int(model.minutes)) 分钟")
-                .accessibilityAdjustableAction { direction in
-                    switch direction {
-                    case .increment: model.minutes = min(60, model.minutes + 1)
-                    case .decrement: model.minutes = max(1, model.minutes - 1)
-                    @unknown default: break
-                    }
-                }
-                .padding(.horizontal, 3)
-                .padding(.top, 20)
-
-            HStack {
-                Text("1 分钟"); Spacer(); Text("60 分钟")
-            }
-            .font(.system(size: 10, weight: .medium)).foregroundStyle(muted.opacity(0.8))
-            .padding(.horizontal, 2).padding(.top, 3)
+            Text("上下滑动调整 · 每格 1 分钟")
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(muted.opacity(0.8))
+                .padding(.top, 8)
 
             Toggle(isOn: $model.finishCurrentTrack) {
                 HStack(spacing: 7) {
@@ -287,7 +262,7 @@ struct ContentView: View {
             }
             .toggleStyle(.switch).controlSize(.small).tint(mint)
             .help("计时到点时，正在播放的歌曲会完整播完；已暂停则直接退出。")
-            .padding(.top, 19)
+            .padding(.top, 12)
 
             Button(action: model.start) {
                 HStack(spacing: 9) {
@@ -371,7 +346,7 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("计时时长").font(.system(size: 13, weight: .semibold))
             HStack(spacing: 10) {
-                TextField("1–60", text: $minuteEntry)
+                TextField("分钟", text: $minuteEntry)
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 86)
                     .focused($minuteFieldFocused)
@@ -381,7 +356,7 @@ struct ContentView: View {
                     .keyboardShortcut(.defaultAction)
                     .disabled(validMinuteEntry == nil)
             }
-            Text("1–60 分钟，支持键盘直接输入")
+            Text("支持超过 60 分钟的自定义时长，最长 24 小时")
                 .font(.system(size: 10)).foregroundStyle(muted)
         }
         .padding(18)
@@ -389,7 +364,7 @@ struct ContentView: View {
     }
 
     private var validMinuteEntry: Int? {
-        guard let value = Int(minuteEntry.trimmingCharacters(in: .whitespaces)), (1...60).contains(value) else { return nil }
+        guard let value = Int(minuteEntry.trimmingCharacters(in: .whitespaces)), (1...1440).contains(value) else { return nil }
         return value
     }
 
@@ -411,6 +386,180 @@ struct ContentView: View {
             }
             .foregroundStyle(muted)
             .padding(.top, 4)
+        }
+    }
+}
+
+private struct MinuteWheel: View {
+    @Binding var minutes: Double
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private let rowHeight = 38.0
+
+    var body: some View {
+        let centerMinute = Int(minutes.rounded())
+
+        ZStack {
+            CloudFluidView(minute: Int(minutes))
+                .frame(width: 282, height: 190)
+                .allowsHitTesting(false)
+
+            ForEach(-2...2, id: \.self) { offset in
+                let minute = centerMinute + offset
+                if (1...1440).contains(minute) {
+                    let distance = abs(Double(minute) - minutes)
+                    Text("\(minute)")
+                        .font(.system(size: distance < 0.5 ? 68 : 19, weight: .light, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(Color(red: 0.12, green: 0.17, blue: 0.20).opacity(max(0.08, 1 - distance * 0.29)))
+                        .contentTransition(reduceMotion ? .identity : .numericText())
+                        .fixedSize()
+                        .position(x: 141, y: CGFloat(95 + (Double(minute) - minutes) * rowHeight))
+                        .animation(reduceMotion ? nil : .interactiveSpring(response: 0.2, dampingFraction: 0.88), value: minutes)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .overlay {
+            MinuteWheelInput(minutes: $minutes)
+                .frame(width: 282, height: 190)
+                .accessibilityHidden(true)
+        }
+        .accessibilityElement()
+        .accessibilityLabel("计时时长，单位分钟")
+        .accessibilityValue("\(Int(minutes)) 分钟")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: minutes = min(1440, minutes + 1)
+            case .decrement: minutes = max(1, minutes - 1)
+            @unknown default: break
+            }
+        }
+    }
+}
+
+private struct MinuteWheelInput: NSViewRepresentable {
+    @Binding var minutes: Double
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(binding: $minutes)
+    }
+
+    func makeNSView(context: Context) -> MinuteWheelInputView {
+        let view = MinuteWheelInputView()
+        view.onValueChange = { [weak coordinator = context.coordinator] value in
+            coordinator?.binding.wrappedValue = value
+        }
+        view.synchronize(with: minutes)
+        return view
+    }
+
+    func updateNSView(_ view: MinuteWheelInputView, context: Context) {
+        context.coordinator.binding = $minutes
+        view.onValueChange = { [weak coordinator = context.coordinator] value in
+            coordinator?.binding.wrappedValue = value
+        }
+        view.synchronize(with: minutes)
+    }
+
+    final class Coordinator {
+        var binding: Binding<Double>
+
+        init(binding: Binding<Double>) {
+            self.binding = binding
+        }
+    }
+}
+
+private final class MinuteWheelInputView: NSView {
+    var onValueChange: ((Double) -> Void)?
+
+    private let pointsPerMinute = 38.0
+    private var selectedMinute = 20.0
+    private var interactionValue = 20.0
+    private var dragStartMinute = 20.0
+    private var dragStartY = 0.0
+    private var lastDragY = 0.0
+    private var lastDragTime = 0.0
+    private var dragVelocity = 0.0
+    private var isDragging = false
+    private var isScrolling = false
+    private var scrollEndTimer: Timer?
+
+    override var acceptsFirstResponder: Bool { false }
+    override var mouseDownCanMoveWindow: Bool { false }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        layer?.isOpaque = false
+        layer?.backgroundColor = NSColor.clear.cgColor
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func synchronize(with minutes: Double) {
+        guard !isDragging && !isScrolling else { return }
+        selectedMinute = minutes
+        interactionValue = minutes
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        isDragging = true
+        isScrolling = false
+        scrollEndTimer?.invalidate()
+        dragStartMinute = selectedMinute
+        dragStartY = Double(convert(event.locationInWindow, from: nil).y)
+        lastDragY = dragStartY
+        lastDragTime = event.timestamp
+        dragVelocity = 0
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        let currentY = Double(convert(event.locationInWindow, from: nil).y)
+        let elapsed = max(0.001, event.timestamp - lastDragTime)
+        dragVelocity = (currentY - lastDragY) / elapsed
+        lastDragY = currentY
+        lastDragTime = event.timestamp
+        setInteractionValue(dragStartMinute + (currentY - dragStartY) / pointsPerMinute)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        let momentum = min(2, max(-2, dragVelocity * 0.12 / pointsPerMinute))
+        setInteractionValue(interactionValue + momentum)
+        isDragging = false
+        interactionValue = selectedMinute
+    }
+
+    override func scrollWheel(with event: NSEvent) {
+        if !isScrolling {
+            interactionValue = selectedMinute
+            isScrolling = true
+        }
+
+        let delta = event.hasPreciseScrollingDeltas
+            ? Double(event.scrollingDeltaY)
+            : Double(event.deltaY) * pointsPerMinute
+        setInteractionValue(interactionValue + delta / pointsPerMinute)
+        scheduleScrollEnd()
+    }
+
+    private func setInteractionValue(_ value: Double) {
+        interactionValue = min(1440, max(1, value))
+        let minute = interactionValue.rounded()
+        guard minute != selectedMinute else { return }
+        selectedMinute = minute
+        onValueChange?(minute)
+    }
+
+    private func scheduleScrollEnd() {
+        scrollEndTimer?.invalidate()
+        scrollEndTimer = Timer.scheduledTimer(withTimeInterval: 0.24, repeats: false) { [weak self] _ in
+            guard let self else { return }
+            self.isScrolling = false
+            self.interactionValue = self.selectedMinute
         }
     }
 }

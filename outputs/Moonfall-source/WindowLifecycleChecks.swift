@@ -16,6 +16,7 @@ struct WindowLifecycleChecks {
         func mainWindow() -> NSWindow {
             application.windows.first { $0.identifier?.rawValue == "moonfall.main" }!
         }
+        precondition(!mainWindow().isMovableByWindowBackground, "Dragging the minute wheel must not move the application window")
         func drainEvents() {
             RunLoop.current.run(until: Date().addingTimeInterval(0.02))
         }
