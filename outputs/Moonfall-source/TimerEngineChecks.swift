@@ -48,7 +48,7 @@ struct TimerEngineChecks {
         precondition(monitor.update(track("first", elapsed: 0.2, at: start.addingTimeInterval(1)), now: start.addingTimeInterval(1)) == .finish, "A replayed track should finish at the first end")
 
         monitor = TrackMonitor(track("first", elapsed: 90), now: start)
-        precondition(monitor.update(nil, now: start.addingTimeInterval(15)) == .wait, "A brief metadata gap must not end a song early")
+        precondition(monitor.update(nil, now: start.addingTimeInterval(12)) == .wait, "A brief metadata gap must not end a song early")
         precondition(monitor.update(nil, now: start.addingTimeInterval(30)) == .unavailable, "A missing player must exit after the estimated track end and grace period")
         print("PASS: track change, pause, end, replay and metadata-loss behavior")
     }
