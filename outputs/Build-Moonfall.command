@@ -17,7 +17,7 @@ cp "$source_dir/ThirdParty/WebGL-Fluid-Simulation/LICENSE" "$app/Contents/Resour
 cp "$source_dir/ThirdParty/WebGL-Fluid-Simulation/NOTICE.md" "$app/Contents/Resources/ThirdParty/WebGL-Fluid-Simulation/NOTICE.md"
 swiftc -O -target arm64-apple-macosx14.0 -framework SwiftUI -framework AppKit -framework IOKit \
   -framework Metal -framework MetalKit \
-  "$source_dir/Playback.swift" "$source_dir/Engine.swift" "$source_dir/CloudFluid.swift" "$source_dir/MoonfallApp.swift" \
+  "$source_dir/Playback.swift" "$source_dir/Engine.swift" "$source_dir/CloudFluid.swift" "$source_dir/MinuteWheel.swift" "$source_dir/MoonfallApp.swift" \
   -o "$app/Contents/MacOS/Moonfall"
 swiftc -O -target arm64-apple-macosx13.0 -framework AppKit -framework IOKit \
   "$source_dir/Playback.swift" "$source_dir/Engine.swift" "$source_dir/WorkerMain.swift" \

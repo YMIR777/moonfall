@@ -4,6 +4,7 @@ import AppKit
 struct WindowLifecycleChecks {
     @MainActor
     static func main() throws {
+        checkMinuteWheelMotion()
         guard let testRoot = ProcessInfo.processInfo.environment["MOONFALL_TEST_ROOT"], !testRoot.isEmpty else {
             fatalError("Set MOONFALL_TEST_ROOT to an isolated Application Support directory.")
         }
@@ -52,5 +53,44 @@ struct WindowLifecycleChecks {
         precondition(assertions.1.contains("Moonfall sleep timer"))
         print("PASS: timer identity, worker PID and sleep assertion survive 10 additional close/reopen cycles")
         mainWindow().close()
+    }
+
+    private static func checkMinuteWheelMotion() {
+        func coast(velocity: Double, framesPerSecond: Double) -> (position: Double, duration: Double) {
+            var motion = MinuteWheelMotion(position: 100.3)
+            motion.release(velocity: velocity)
+            var duration = 0.0
+            while motion.isMoving && duration < 5 {
+                motion.advance(by: 1 / framesPerSecond)
+                duration += 1 / framesPerSecond
+                precondition((1...1440).contains(motion.position))
+            }
+            precondition(!motion.isMoving, "The wheel must settle on a minute")
+            precondition(motion.position == motion.position.rounded())
+            return (motion.position, duration)
+        }
+
+        let slow = coast(velocity: 2, framesPerSecond: 60)
+        let fast = coast(velocity: 120, framesPerSecond: 60)
+        precondition(slow.position == 100 && slow.duration < 0.5)
+        precondition(fast.position > 140 && fast.duration > 1.5)
+        precondition(coast(velocity: -120, framesPerSecond: 60).position < 60)
+        for refreshRate in [30.0, 120.0] {
+            precondition(abs(coast(velocity: 120, framesPerSecond: refreshRate).position - fast.position) <= 1)
+        }
+
+        for (start, velocity) in [(1.1, -180.0), (1439.9, 180.0)] {
+            var motion = MinuteWheelMotion(position: start)
+            motion.release(velocity: velocity)
+            for _ in 0..<240 { motion.advance(by: 1 / 60) }
+            precondition(motion.position == start.rounded() && !motion.isMoving)
+        }
+
+        var interrupted = MinuteWheelMotion(position: 35.2)
+        interrupted.release(velocity: 100)
+        interrupted.advance(by: 1 / 60)
+        interrupted.move(to: 20)
+        precondition(interrupted.position == 20 && !interrupted.isMoving)
+        print("PASS: slow/fast inertia, both directions, 30/60/120 Hz, bounds and interruption")
     }
 }

@@ -4,7 +4,7 @@ import MetalKit
 import SwiftUI
 
 struct CloudFluidView: NSViewRepresentable {
-    let minute: Int
+    let position: Double
 
     func makeCoordinator() -> Coordinator {
         Coordinator()
@@ -36,21 +36,21 @@ struct CloudFluidView: NSViewRepresentable {
             NSLog("Moonfall cloud renderer unavailable: %@", error.localizedDescription)
         }
 
-        context.coordinator.lastMinute = minute
+        context.coordinator.lastPosition = position
         return view
     }
 
     func updateNSView(_ view: MTKView, context: Context) {
         guard let renderer = context.coordinator.renderer else { return }
-        if let previous = context.coordinator.lastMinute, previous != minute {
-            renderer.addImpulse(for: minute - previous)
+        if let previous = context.coordinator.lastPosition {
+            renderer.addImpulse(for: position - previous)
         }
-        context.coordinator.lastMinute = minute
+        context.coordinator.lastPosition = position
     }
 
     final class Coordinator {
         fileprivate var renderer: MoonfallCloudRenderer?
-        var lastMinute: Int?
+        var lastPosition: Double?
     }
 }
 
@@ -155,9 +155,10 @@ private final class MoonfallCloudRenderer: NSObject, MTKViewDelegate {
         NSLog("Moonfall cloud renderer initialized at %dx%d", simulationWidth, simulationHeight)
     }
 
-    func addImpulse(for minuteChange: Int) {
+    func addImpulse(for positionChange: Double) {
+        guard abs(positionChange) > 0.0001 else { return }
         impulseLock.lock()
-        pendingImpulse = min(8, max(-8, pendingImpulse + Float(minuteChange)))
+        pendingImpulse = min(8, max(-8, pendingImpulse + Float(positionChange)))
         impulseLock.unlock()
     }
 
